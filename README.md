@@ -49,8 +49,8 @@
 
 ## 二、功能特性
 
-顶栏提供五项主要入口：**首页 / ECG 分析 / 分析历史 / 关于 / 科研实验**，并提供账号、科研实验和系统通知等
-快捷操作。单页应用，视图间无刷新切换。
+顶栏提供五项主要入口：**首页 / ECG 分析 / 分析历史 / 关于 / 科研实验**，并提供账号、通知和模型科研工具等
+快捷操作。单页应用，视图间无刷新切换；已登录账号名称会显示在右上角。
 
 | 视图 | 功能 |
 |---|---|
@@ -70,6 +70,10 @@
 | 🧭 可信度评估 | 输出置信度差值、低置信度拒识、人工复核提示与不确定比例 |
 | 🕒 异常事件时间轴 | 将相邻异常搏动聚合为连续事件，支持按事件定位波形 |
 | 🧪 上传数据质量联动 | 上传分析结果保留信号质量信息，便于结合噪声水平理解预测 |
+| 🧪 官方数据集研究 | 支持 INCART WFDB、Chapman-Shaoxing ZIP、PTB-XL 元数据和研究性标签映射 |
+| 📊 公平性与漂移 | 支持真实分组字段校验、年龄/性别/设备分组分析和 PSI 漂移监测；结果标记为探索性研究 |
+| 🧬 模型版本管理 | 支持模型注册、DS2/外部验证门禁、候选模型比较和安全回滚 |
+| 📄 科研报告 | 支持研究状态 JSON/Markdown、Holter 长时程 PDF 和分析结果多格式导出 |
 | 🛡️ 生产安全 | 支持生产密钥、HTTPS 安全响应头、Secure Cookie 与 CSRF 校验 |
 | 📱 响应式 | 桌面与移动端视口均可正常使用 |
 | 🛡️ 异常兜底 | 任何异常都以友好中文提示呈现，详细堆栈只写服务端日志，**使用者永远看不到 traceback** |
@@ -79,73 +83,73 @@
 以下截图由当前版本本地服务实际生成，覆盖首页、分析、波形交互、历史记录、科研页面和移动端布局：
 
 <p><strong>首页</strong></p>
-<img src="https://i.postimg.cc/yxj2M037/01-shou-ye.png" alt="首页">
+<img src="docs/screenshots_web/01-首页.png" alt="首页">
 
 <p><strong>分析工作台（参数与预览）</strong></p>
-<img src="https://i.postimg.cc/5ygDh8QL/02-fen-xi-gong-zuo-tai-can-shu-yu-yu-lan.png" alt="分析工作台（参数与预览）">
+<img src="docs/screenshots_web/02-分析工作台-参数与预览.png" alt="分析工作台（参数与预览）">
 
 <p><strong>波形预览</strong></p>
-<img src="https://i.postimg.cc/4yPjDpHz/03-bo-xing-yu-lan.png" alt="波形预览">
+<img src="docs/screenshots_web/03-波形预览.png" alt="波形预览">
 
 <p><strong>分析过程</strong></p>
-<img src="https://i.postimg.cc/rsj7B5R1/04-fen-xi-guo-cheng.png" alt="分析过程">
+<img src="docs/screenshots_web/04-分析过程.png" alt="分析过程">
 
 <p><strong>分析结果（整体）</strong></p>
-<img src="https://i.postimg.cc/MZYkfJPh/05-fen-xi-jie-guo-zheng-ti.png" alt="分析结果（整体）">
+<img src="docs/screenshots_web/05-分析结果-整体.png" alt="分析结果（整体）">
 
 <p><strong>逐搏明细</strong></p>
-<img src="https://i.postimg.cc/v8vRxw2F/06-zhu-bo-ming-xi.png" alt="逐搏明细">
+<img src="docs/screenshots_web/06-逐搏明细.png" alt="逐搏明细">
 
 <p><strong>单搏详情与 Grad-CAM</strong></p>
-<img src="https://i.postimg.cc/jqhVnY3Y/07-dan-bo-xiang-qing-yu-Grad-CAM.png" alt="单搏详情与 Grad-CAM">
+<img src="docs/screenshots_web/07-单搏详情与GradCAM.png" alt="单搏详情与 Grad-CAM">
 
 <p><strong>波形缩放</strong></p>
-<img src="https://i.postimg.cc/nV189fSn/08-bo-xing-suo-fang.png" alt="波形缩放">
+<img src="docs/screenshots_web/08-波形缩放.png" alt="波形缩放">
 
 <p><strong>波形平移</strong></p>
-<img src="https://i.postimg.cc/dQ9MZcNs/09-bo-xing-ping-yi.png" alt="波形平移">
+<img src="docs/screenshots_web/09-波形平移.png" alt="波形平移">
 
 <p><strong>悬停十字线读数</strong></p>
-<img src="https://i.postimg.cc/ZYLkvzsR/10-xuan-ting-shi-zi-xian-du-shu.png" alt="悬停十字线读数">
+<img src="docs/screenshots_web/10-悬停十字线读数.png" alt="悬停十字线读数">
 
 <p><strong>数据划分提示：训练集记录</strong></p>
-<img src="https://i.postimg.cc/fTWGxq1T/11-shu-ju-hua-fen-ti-shi-xun-lian-ji-ji-lu.png" alt="数据划分提示：训练集记录">
+<img src="docs/screenshots_web/11-数据划分提示-训练集记录.png" alt="数据划分提示：训练集记录">
 
 <p><strong>保存报告</strong></p>
-<img src="https://i.postimg.cc/025TpXhy/12-bao-cun-bao-gao.png" alt="保存报告">
+<img src="docs/screenshots_web/12-保存报告.png" alt="保存报告">
 
 <p><strong>数据划分提示：测试集记录</strong></p>
-<img src="https://i.postimg.cc/qMBP8DWg/13-shu-ju-hua-fen-ti-shi-ce-shi-ji-ji-lu.png" alt="数据划分提示：测试集记录">
+<img src="docs/screenshots_web/13-数据划分提示-测试集记录.png" alt="数据划分提示：测试集记录">
 
 <p><strong>历史记录</strong></p>
-<img src="https://i.postimg.cc/gkcCvt1x/14-li-shi-ji-lu.png" alt="历史记录">
+<img src="docs/screenshots_web/14-历史记录.png" alt="历史记录">
 
 <p><strong>历史详情</strong></p>
-<img src="https://i.postimg.cc/656kdbFL/15-li-shi-xiang-qing.png" alt="历史详情">
+<img src="docs/screenshots_web/15-历史详情.png" alt="历史详情">
 
 <p><strong>关于：项目与技术原理</strong></p>
-<img src="https://i.postimg.cc/15Rkp7bv/16-guan-yu-xiang-mu-yu-ji-shu-yuan-li.png" alt="关于：项目与技术原理">
+<img src="docs/screenshots_web/16-关于-项目与技术原理.png" alt="关于：项目与技术原理">
 
 <p><strong>关于：评估结果与混淆矩阵</strong></p>
-<img src="https://i.postimg.cc/sDfkpHbJ/17-guan-yu-ping-gu-jie-guo-yu-hun-xiao-ju-zhen.png" alt="关于：评估结果与混淆矩阵">
+<img src="docs/screenshots_web/17-关于-评估结果与混淆矩阵.png" alt="关于：评估结果与混淆矩阵">
 
 <p><strong>关于：已知局限</strong></p>
-<img src="https://i.postimg.cc/hPCHMbq8/18-guan-yu-yi-zhi-ju-xian.png" alt="关于：已知局限">
+<img src="docs/screenshots_web/18-关于-已知局限.png" alt="关于：已知局限">
 
 <p><strong>会话隔离提示</strong></p>
-<img src="https://i.postimg.cc/Pr6BKzkK/19-hui-hua-ge-li-ti-shi.png" alt="会话隔离提示">
+<img src="docs/screenshots_web/19-会话隔离提示.png" alt="会话隔离提示">
 
 <p><strong>新会话空历史</strong></p>
-<img src="https://i.postimg.cc/X72Txc0Q/20-xin-hui-hua-kong-li-shi.png" alt="新会话空历史">
+<img src="docs/screenshots_web/20-新会话空历史.png" alt="新会话空历史">
 
 <p><strong>移动端首页</strong></p>
-<img src="https://i.postimg.cc/fTH65jhP/21-yi-dong-duan-shou-ye.png" alt="移动端首页">
+<img src="docs/screenshots_web/21-移动端-首页.png" alt="移动端首页">
 
 <p><strong>移动端分析页</strong></p>
-<img src="https://i.postimg.cc/bN6KLHj7/22-yi-dong-duan-fen-xi-ye.png" alt="移动端分析页">
+<img src="docs/screenshots_web/22-移动端-分析页.png" alt="移动端分析页">
 
 <p><strong>科研实验</strong></p>
-<img src="https://i.postimg.cc/J4T9KcLw/23-ke-yan-shi-yan.png" alt="科研实验">
+<img src="docs/screenshots_web/23-科研实验.png" alt="科研实验">
 
 ---
 
@@ -187,13 +191,13 @@ cd "C:\Users\Administrator\Desktop\codeTest\medicalAI"
 ### 3.3 重新训练模型 / 重建数据集（可选，日常使用不需要）
 
 `models/` 与 `data/processed/` 中已包含训练好的模型与处理好的数据，直接运行即可。
-只有在需要**从零复现**时才执行：
+只有在需要**从零复现**时才执行；重新训练会覆盖当前运行权重，建议先备份：
 
 ```bash
 # 第 1 步：下载并预处理 MIT-BIH 数据（约 87 MB，首次约 1~3 分钟）
 python -m src.prepare_data
 
-# 第 2 步：训练模型（改进版纯 CPU 实测约 13.6 分钟；产出 models/ecg_cnn.pt 与 models/metrics.json）
+# 第 2 步：训练模型（纯 CPU；产出 models/ecg_cnn.pt 与 models/metrics.json）
 python -m src.train
 ```
 
@@ -316,13 +320,13 @@ server {
 ### 3.5 验证
 
 ```bash
-python scripts/test_web.py        # 离线自测（Flask test_client），179 个断言
+python scripts/test_web.py        # 离线自测（Flask test_client），184 个断言
 python scripts/test_web_e2e.py    # 端到端（真实 HTTP + 真实 waitress 进程），83 个断言
 python scripts/test_web_ui.py     # 前端验收（真实浏览器 + 画布像素判据），23 个断言
 python scripts/screenshot.py      # 重新生成界面截图到 docs/screenshots_web/
 ```
 
-当前离线回归实测 **179 / 179 通过**；端到端和浏览器测试分别覆盖真实 HTTP 与页面交互。端到端脚本会自己拉起一个 waitress 进程，
+当前离线回归实测 **184 / 184 通过**；端到端和浏览器测试分别覆盖真实 HTTP 与页面交互。端到端脚本会自己拉起一个 waitress 进程，
 并把可写数据目录指向临时位置，**不会污染真实数据库**。
 
 课程论文需要引用的真实数据实验记录见
@@ -348,6 +352,12 @@ python scripts/prune_db.py --keep 50        # 每个会话只保留最近 50 条
 | 密码找回与邮箱验证 | `/api/auth/password-reset/*`、`/api/auth/email-verification/*` |
 | 系统通知 | `GET /api/notifications`、`POST /api/notifications/{id}/read`、`POST /api/notifications/read-all` |
 | 科研实验 | `GET/POST /api/research/experiments`、`POST /api/research/experiments/{id}/run`、`GET /api/research/jobs/{job_id}` |
+| 官方数据集目录 | `GET /api/research/official-datasets` |
+| PTB-XL 映射 | `GET/POST /api/research/ptbxl/mapping`、`POST /api/research/ptbxl/metadata/validate` |
+| Chapman 导入 | `POST /api/research/chapman/import` |
+| INCART WFDB | `POST /api/research/wfdb/import`、`POST /api/research/wfdb/evaluate` |
+| 公平性与漂移 | `POST /api/research/fairness/evaluate`、`POST /api/research/monitoring/drift` |
+| 模型管理 | `GET /api/models/registry`、`GET /api/models/compare`、`POST /api/models/activate`、`POST /api/models/rollback` |
 
 上传接口只接受 CSV/TXT 数值序列，服务端会限制文件大小并返回信号质量结果；不会把任意文件作为静态资源公开。
 
@@ -555,52 +565,69 @@ idxOf(vp, x)   // 画布 x -> 采样点
 
 > 以下指标均在**跨患者测试集 DS2** 上评估，测试集在训练全程不可见。
 
-**总体指标**（改进版测试集 DS2，共 **54,037** 个心搏）
+**总体指标**（当前正式运行模型，跨患者测试集 DS2，共 **54,037** 个心搏）
 
 | 指标 | 数值 |
 |---|:---:|
-| 准确率 Accuracy | **86.13%** |
-| Macro-F1（N/S/V/F 四类，与基线可比） | **0.520** |
-| Macro-F1（含 Q 的五类） | **0.435** |
+| 准确率 Accuracy | **79.93%** |
+| Macro-F1（N/S/V/F 四类，与基线可比） | **0.482** |
+| Macro-F1（含 Q 的五类） | **0.413** |
 
 **逐类指标**
 
 | 类别 | 名称 | 精确率 PPV | 召回率 Se | F1 | 测试样本数 |
 |:---:|---|:---:|:---:|:---:|:---:|
-| **N** | 正常搏动 | 0.892 | 0.961 | **0.925** | 44,484 |
-| **S** | 室上性早搏 | 0.352 | **0.193** | 0.250 | 1,837 |
-| **V** | 室性早搏 | 0.834 | 0.925 | **0.877** | 3,441 |
-| **F** | 融合搏动 | 0.024 | **0.034** | 0.028 | 388 |
-| **Q** | 未分类/起搏搏动 | 0.324 | **0.058** | 0.098 | **3,887** |
+| **N** | 正常搏动 | 0.888 | 0.887 | **0.887** | 44,484 |
+| **S** | 室上性早搏 | 0.157 | **0.270** | 0.199 | 1,837 |
+| **V** | 室性早搏 | 0.806 | 0.841 | **0.823** | 3,441 |
+| **F** | 融合搏动 | 0.011 | **0.054** | 0.018 | 388 |
+| **Q** | 未分类/起搏搏动 | 0.376 | **0.085** | 0.139 | **3,887** |
 
 **混淆矩阵**（行 = 真实类别，列 = 模型预测）
 
 | 真实＼预测 | N | S | V | F | Q |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **N** | **42,767** | 1,155 | 469 | 88 | 5 |
-| **S** | 1,031 | **355** | 48 | 396 | 7 |
-| **V** | 1,073 | 118 | **3,182** | 61 | 7 |
-| **F** | 359 | 8 | 8 | **13** | 0 |
-| **Q** | 3,719 | 20 | 1 | 1 | **224** |
+| **N** | **39,448** | 2,431 | 518 | 1,644 | 443 |
+| **S** | 1,157 | **496** | 64 | 15 | 105 |
+| **V** | 37 | 200 | **2,893** | 309 | 2 |
+| **F** | 248 | 17 | 101 | **21** | 1 |
+| **Q** | 3,530 | 12 | 13 | 0 | **332** |
 
 ### 改进结果与剩余限制
 
-本次改进保留 4 条起搏记录，并使用少数类平衡采样和 S/F/Q 召回导向的选模指标：
+当前正式运行模型保留 4 条起搏记录，并使用少数类平衡采样和 S/F/Q 召回导向的选模指标：
 
-1. **S 类召回率从 0.082 提升到 0.193**，精确率为 0.352；相比第一轮候选，当前版本选择了更好的整体平衡。
-2. **F 类不再完全预测为 N**，召回率达到 0.034、F1 达到 0.028；由于 F 类仍只有 388 个测试样本，
+1. **S 类召回率为 0.270**，但精确率为 0.157，少数类误报仍较多。
+2. **F 类召回率为 0.054、F1 为 0.018**；由于 F 类只有 388 个测试样本，
    该结果仍然有限。
-3. **Q 类测试样本从 7 个增加到 3,887 个**，召回率为 0.058、F1 为 0.098，已经可以进行有意义的重新评估，
+3. **Q 类测试样本为 3,887 个**，召回率为 0.085、F1 为 0.139，仍有大量 Q 被判为 N，
    但大量 Q 仍被判为 N，后续需要继续优化起搏信号特征或引入专门的 Q 类模型。
-4. 当前版四类 Macro-F1 为 0.520，高于基线 0.504；这是在提高 S/F/Q 可见性的同时恢复整体性能后的候选版本。
+4. 当前版五类 Macro-F1 为 0.413；Accuracy 未达到项目模型激活门槛 0.80，因此不能据此自动激活候选模型。
 
-**改进版训练配置**：模型参数量 103,109；训练集 42,401 搏 / 验证集 13,014 搏 / 测试集 54,037 搏；
-第 5 轮为最佳轮次，连续 6 轮未提升触发早停；优化器 AdamW，学习率 1e-3，weight_decay 5e-4，
-启用数据增强和温和的少数类平衡采样；纯 CPU 训练耗时约 **12.9 分钟**。
+**当前训练配置**：模型参数量 103,109；训练集 42,401 搏 / 验证集 13,014 搏 / 测试集 54,037 搏；
+第 4 轮为最佳轮次；优化器 AdamW，学习率 1e-3，weight_decay 5e-4，启用数据增强和少数类平衡采样。
 
-改进前基线保存在 `models/baseline/`，第一轮候选保存在 `models/experiments/`，便于继续做消融实验和回滚比较。
+改进前基线保存在 `models/baseline/`，候选模型保存在 `models/experiments/`。当前候选模型
+`cardiolens-cnn-noaug-2026.5-candidate` 的 DS2 Accuracy 为 0.7776，未通过 active 门槛；
+所有模型还必须通过真实官方外部数据验证后才能激活。
 
 > 完整指标见 `models/metrics.json`，也可在应用**关于**页直接查看。
+
+---
+
+## 六、科研数据与验证边界
+
+项目把训练评估和外部科研验证分开管理，任何外部结果都必须绑定数据集版本、患者级字段、输入哈希、模型哈希和结果哈希。
+
+| 数据集 | 当前用途 | 重要限制 |
+|---|---|---|
+| MIT-BIH Arrhythmia Database | 训练、DS1/DS2 跨患者测试、AAMI 五分类 | 当前正式运行模型的 DS2 Accuracy 为 0.7993；少数类召回率仍需提升 |
+| INCART | WFDB 逐搏外部验证 | 当前本地样本仅 2 名患者，不能形成正式大规模公平性结论 |
+| Chapman-Shaoxing | 12 导联、年龄/性别元数据和漂移探索 | 为记录级 SNOMED Dx 标签，不能直接作为 AAMI 逐搏真值 |
+| PTB-XL | 记录级 SCP-ECG 映射、年龄/性别/设备覆盖 | 研究性映射，明确禁止用于 AAMI 逐搏外部验证 |
+| MIMIC-IV-ECG | 受控访问条件下的记录级研究 | 需要真实波形和人口表关联，不能用索引文件替代正式验证 |
+
+正式模型激活必须同时通过 DS2 和真实外部验证。未满足患者数、类别支持数、质量门禁或哈希校验的模型只能保持 `candidate` 状态。
 
 ---
 

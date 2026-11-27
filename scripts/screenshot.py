@@ -234,6 +234,13 @@ def main() -> int:
             page.wait_for_timeout(600)
             shot("18-关于-已知局限")
 
+            # ---------------------------------------------------- 科研实验
+            print("\n[科研实验]")
+            page.goto(BASE + "/research", wait_until="load")
+            page.locator("h2").filter(has_text="官方数据集适配状态").wait_for(timeout=20000)
+            page.wait_for_timeout(900)
+            shot("23-科研实验", full=True)
+
             # ---------------------------------------------------- 会话与移动端
             print("\n[其他]")
             page.goto(BASE + "/history", wait_until="load")
