@@ -26,6 +26,12 @@ def create_app(config_object=None) -> Flask:
         config_cls = load_config(config_cls)
     app.config.from_object(config_cls)
 
+    # 测试应用也应能独立访问状态和监控接口；初始化是幂等的，
+    # 不影响现有测试在创建 app 前主动设置临时数据库路径的方式。
+    if app.config.get('TESTING'):
+        from src import db
+        db.init_db()
+
     # 接口直接返回可读中文，而不是 \uXXXX 转义
     app.json.ensure_ascii = False
 
@@ -38,6 +44,14 @@ def create_app(config_object=None) -> Flask:
     def _attach_owner():
         if request.path in {"/api/upload-ecg", "/api/upload-ecg/analyze"}:
             request.max_content_length = app.config["UPLOAD_MAX_CONTENT_LENGTH"]
+        elif request.path == "/api/research/ptbxl/metadata/validate":
+            # PTB-XL 官方 ptbxl_database.csv 约 6.6 MB，不能受普通接口 5 MB 上限限制。
+            request.max_content_length = 50 * 1024 * 1024
+        elif request.path == "/api/research/chapman/import":
+            request.max_content_length = 500 * 1024 * 1024
+        elif request.path.startswith("/api/research/"):
+            # 外部逐搏数据含 252/504 个波形列，真实记录通常超过普通上传上限。
+            request.max_content_length = 100 * 1024 * 1024
         else:
             request.max_content_length = app.config["MAX_CONTENT_LENGTH"]
         # 静态资源请求不需要会话，避免给每个 js/css 都回一个 Set-Cookie
@@ -60,6 +74,7 @@ def create_app(config_object=None) -> Flask:
         response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
         if app.config.get('APP_ENV') == 'production':
             response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+            response.headers.setdefault('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; form-action 'self'")
         return response
 
     # 启动装配（日志、线程数、数据库、模型热身）。

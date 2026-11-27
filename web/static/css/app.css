@@ -1682,6 +1682,13 @@ tbody tr:hover {
   }
 }
 
+.card-inner{border:1px solid var(--border,#e5e7eb);border-radius:12px;padding:14px;background:var(--surface-alt,#fafafa)}
+.event-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.event-item{display:flex;align-items:flex-start;gap:10px;text-align:left;border:1px solid var(--border,#e5e7eb);background:var(--surface,#fff);border-radius:10px;padding:10px 12px;cursor:pointer;color:inherit}
+.event-item:hover{border-color:var(--primary,#2563eb);box-shadow:0 3px 12px rgba(30,64,175,.12)}
+.event-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:#f59e0b}.event-high{background:#dc2626}.event-medium{background:#f59e0b}.event-low{background:#64748b}
+.trend-list{display:grid;gap:7px}.trend-row{display:grid;grid-template-columns:58px minmax(80px,1fr) 150px;align-items:center;gap:10px}.trend-track{height:9px;border-radius:99px;background:#eef2f7;overflow:hidden}.trend-track i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#ef4444);border-radius:99px}
+
 /* Keep the ECG heart glyph as visually strong as the home glyph. */
 .nav a .nav-icon {
   width: 25px;
@@ -1794,3 +1801,9 @@ tbody tr:hover {
   }
 }
 .notification-wrap{position:relative}.notification-badge{position:absolute;top:-4px;right:-4px;background:#e85d5d;color:#fff;border-radius:999px;min-width:16px;height:16px;font-size:10px;line-height:16px;text-align:center}.notification-panel{position:absolute;right:0;top:46px;width:320px;background:var(--surface,#fff);border:1px solid var(--line,#e5e7eb);border-radius:14px;box-shadow:0 14px 35px rgba(20,30,50,.16);z-index:20;padding:10px}.notification-head{display:flex;justify-content:space-between;align-items:center;padding:4px 8px 10px}.notification-head button{border:0;background:none;color:var(--primary,#e85d5d);cursor:pointer}.notification-item{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;border:0;border-radius:10px;background:transparent;padding:10px;cursor:pointer}.notification-item:hover,.notification-item.unread{background:var(--soft,#f7f8fb)}.notification-item span,.notification-item small{color:#8b909c;font-size:12px}.notification-empty{color:#8b909c;padding:24px;text-align:center}
+.card-inner{border:1px solid var(--border,#e5e7eb);border-radius:12px;padding:14px;background:var(--surface-alt,#fafafa)}
+.event-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.event-item{display:flex;align-items:flex-start;gap:10px;text-align:left;border:1px solid var(--border,#e5e7eb);background:var(--surface,#fff);border-radius:10px;padding:10px 12px;cursor:pointer;color:inherit}
+.event-item:hover{border-color:var(--primary,#2563eb);box-shadow:0 3px 12px rgba(30,64,175,.12)}
+.event-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:#f59e0b}.event-high{background:#dc2626}.event-medium{background:#f59e0b}.event-low{background:#64748b}
+@media print{header,nav,.btn,.session-notice,.toast,.notification-wrap,.upload-panel{display:none!important}body{background:#fff!important;color:#111!important}.card{break-inside:avoid;box-shadow:none!important;border:1px solid #bbb!important;margin-bottom:12px!important}.grid{gap:8px!important}.event-list{grid-template-columns:repeat(2,1fr)}}

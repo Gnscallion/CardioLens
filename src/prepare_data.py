@@ -135,14 +135,18 @@ def process_record(rec_id: str, sig: np.ndarray, samples: np.ndarray, symbols: l
     if sig.ndim != 2 or sig.shape[1] <= C.CHANNEL:
         return None
 
-    raw = sig[:, C.CHANNEL].astype(np.float32)
-    # 个别记录存在电极脱落造成的 NaN，用线性插值补齐
-    bad = ~np.isfinite(raw)
-    if bad.any():
-        idx = np.arange(len(raw))
-        raw[bad] = np.interp(idx[bad], idx[~bad], raw[~bad])
-
-    filtered = bandpass_filter(raw)
+    raw = sig[:, :C.INPUT_CHANNELS].astype(np.float32)
+    if raw.shape[1] < C.INPUT_CHANNELS:
+        raw = np.pad(raw, ((0, 0), (0, C.INPUT_CHANNELS - raw.shape[1])), mode="edge")
+    filtered_channels = []
+    for lead in range(C.INPUT_CHANNELS):
+        channel = raw[:, lead]
+        bad = ~np.isfinite(channel)
+        if bad.any():
+            idx = np.arange(len(channel))
+            channel[bad] = np.interp(idx[bad], idx[~bad], channel[~bad])
+        filtered_channels.append(bandpass_filter(channel))
+    filtered = np.stack(filtered_channels, axis=1)
     n_sig = len(filtered)
 
     beats, labels, positions = [], [], []
@@ -154,7 +158,7 @@ def process_record(rec_id: str, sig: np.ndarray, samples: np.ndarray, symbols: l
         if sample < C.PRE_SAMPLES or sample + C.POST_SAMPLES > n_sig:
             continue
         seg = filtered[sample - C.PRE_SAMPLES: sample + C.POST_SAMPLES]
-        beats.append(normalize_beat(seg))
+        beats.append(np.stack([normalize_beat(seg[:, lead]) for lead in range(C.INPUT_CHANNELS)]))
         labels.append(C.AAMI_CLASSES.index(aami))
         positions.append(sample)
 
@@ -167,6 +171,7 @@ def process_record(rec_id: str, sig: np.ndarray, samples: np.ndarray, symbols: l
         "id": rec_id,
         "n_beats": int(len(beats)),
         "duration_sec": round(n_sig / C.FS, 1),
+        "lead_count": C.INPUT_CHANNELS,
         "class_counts": {c: int(np.sum(labels == i)) for i, c in enumerate(C.AAMI_CLASSES)},
         "split": "DS1（训练/验证）" if rec_id in DS1 else "DS2（测试）",
     }

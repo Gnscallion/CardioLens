@@ -57,6 +57,31 @@ CREATE INDEX IF NOT EXISTS idx_analyses_created ON analyses(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_analyses_owner   ON analyses(owner, id DESC);
 """
 
+REVIEW_SCHEMA = """
+CREATE TABLE IF NOT EXISTS analysis_reviews (
+    analysis_id INTEGER PRIMARY KEY,
+    owner TEXT NOT NULL,
+    status TEXT NOT NULL,
+    corrected_class TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    reviewer TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
+"""
+
+AUDIT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_id TEXT NOT NULL DEFAULT '',
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_owner ON audit_logs(owner, id DESC);
+"""
+
 # 展示与列表查询返回的列。显式列出而非 SELECT *，
 # 避免新增字段（尤其是 owner 这种凭据）被顺带吐给前端。
 _LIST_COLUMNS = (
@@ -135,6 +160,8 @@ def init_db() -> None:
         conn.executescript(SCHEMA)
         _migrate(conn)
         conn.executescript(INDEXES)
+        conn.executescript(REVIEW_SCHEMA)
+        conn.executescript(AUDIT_SCHEMA)
     # 科研实验表与历史分析表共用同一个 SQLite 数据库文件。
     from . import research_db
     research_db.init_db()
@@ -228,6 +255,71 @@ def clear_all(*, owner: str) -> int:
     with connect() as conn:
         cur = conn.execute("DELETE FROM analyses WHERE owner = ?", (owner,))
         return cur.rowcount
+
+
+def delete_many(ids: list[int], *, owner: str) -> int:
+    clean = sorted({int(v) for v in ids if int(v) > 0})
+    if not clean:
+        return 0
+    marks = ",".join("?" for _ in clean)
+    with connect() as conn:
+        cur = conn.execute(f"DELETE FROM analyses WHERE owner=? AND id IN ({marks})", [owner, *clean])
+        return cur.rowcount
+
+
+def audit(action: str, entity: str, entity_id: str = "", detail: dict | None = None, *, owner: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO audit_logs(owner,action,entity,entity_id,detail_json,created_at) VALUES(?,?,?,?,?,?)",
+            (owner, action, entity, str(entity_id), json.dumps(detail or {}, ensure_ascii=False), _now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+
+
+def list_audit(limit: int = 100, *, owner: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute("SELECT id,action,entity,entity_id,detail_json,created_at FROM audit_logs WHERE owner=? ORDER BY id DESC LIMIT ?", (owner, int(limit))).fetchall()
+    out = []
+    for row in rows:
+        item = dict(row)
+        item["detail"] = json.loads(item.pop("detail_json"))
+        out.append(item)
+    return out
+
+
+def personal_baseline(*, owner: str) -> dict:
+    with connect() as conn:
+        rows = conn.execute("SELECT n_beats,abnormal_ratio,mean_conf FROM analyses WHERE owner=? ORDER BY id DESC LIMIT 100", (owner,)).fetchall()
+    if not rows:
+        return {"available": False, "n_reports": 0}
+    n = len(rows)
+    return {"available": True, "n_reports": n, "total_beats": sum(int(r['n_beats']) for r in rows), "mean_abnormal_ratio": round(sum(float(r['abnormal_ratio']) for r in rows) / n, 4), "mean_confidence": round(sum(float(r['mean_conf']) for r in rows) / n, 4), "latest": dict(rows[0])}
+
+
+def save_review(analysis_id: int, status: str, corrected_class: str = "", note: str = "", reviewer: str = "", *, owner: str) -> dict | None:
+    """保存人工复核结果；复核表独立于原始模型结果，便于审计和回溯。"""
+    allowed = {"pending", "confirmed", "corrected", "rejected"}
+    if status not in allowed:
+        raise ValueError("无效的复核状态")
+    now = _now().strftime("%Y-%m-%d %H:%M:%S")
+    with connect() as conn:
+        exists = conn.execute("SELECT id FROM analyses WHERE id=? AND owner=?", (int(analysis_id), owner)).fetchone()
+        if exists is None:
+            return None
+        conn.execute(
+            """INSERT INTO analysis_reviews(analysis_id,owner,status,corrected_class,note,reviewer,updated_at)
+               VALUES(?,?,?,?,?,?,?)
+               ON CONFLICT(analysis_id) DO UPDATE SET owner=excluded.owner,status=excluded.status,
+               corrected_class=excluded.corrected_class,note=excluded.note,reviewer=excluded.reviewer,updated_at=excluded.updated_at""",
+            (int(analysis_id), owner, status, corrected_class.strip(), note.strip(), reviewer.strip(), now),
+        )
+    audit("review", "analysis", str(analysis_id), {"status": status, "corrected_class": corrected_class.strip()}, owner=owner)
+    return {"analysis_id": int(analysis_id), "status": status, "corrected_class": corrected_class.strip(), "note": note.strip(), "reviewer": reviewer.strip(), "updated_at": now}
+
+
+def get_review(analysis_id: int, *, owner: str) -> dict | None:
+    with connect() as conn:
+        row = conn.execute("SELECT analysis_id,status,corrected_class,note,reviewer,updated_at FROM analysis_reviews WHERE analysis_id=? AND owner=?", (int(analysis_id), owner)).fetchone()
+    return dict(row) if row else None
 
 
 # ================================================================ 统计

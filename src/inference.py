@@ -16,12 +16,14 @@ from scipy.signal import find_peaks
 
 from . import config as C
 from .gradcam import GradCAM1D
-from .model import build_model
+from .model import build_model, load_model_weights
 from .rr import rr_pair_seconds
 
 # 一次分析窗口的长度上限（秒），防止前端传入超大区间拖垮服务
 MAX_WINDOW_SEC = 30.0
 MIN_WINDOW_SEC = 3.0
+CONFIDENCE_THRESHOLD = 0.65
+MARGIN_THRESHOLD = 0.12
 
 # 信号缓存上限（条）。每条记录约 2.5 MB（110 MB / 44 条），若不设上限，
 # 44 条记录全部被访问后会长期占住约 110 MB——对多人共用的 Web 服务是压力。
@@ -61,6 +63,90 @@ def build_rr_table(annots: list[dict]) -> dict[int, dict]:
     return table
 
 
+def _confidence_state(probs: np.ndarray, pred: int) -> tuple[str, float, bool]:
+    """将模型概率转换成用户可理解的可信度状态。"""
+    values = np.sort(np.asarray(probs, dtype=float))[::-1]
+    margin = float(values[0] - values[1]) if len(values) > 1 else float(values[0])
+    confidence = float(values[0])
+    if confidence < CONFIDENCE_THRESHOLD or margin < MARGIN_THRESHOLD:
+        return "review", margin, True
+    if confidence < 0.8:
+        return "caution", margin, False
+    return "stable", margin, False
+
+
+def build_rhythm_events(beats: list[dict], fs: int = 360) -> list[dict]:
+    """把相邻异常搏动聚合为连续心律事件，便于长窗口查看。"""
+    abnormal = [b for b in beats if b.get("pred") and b.get("pred") != "N"]
+    if not abnormal:
+        return []
+    events: list[list[dict]] = [[abnormal[0]]]
+    for beat in abnormal[1:]:
+        previous = events[-1][-1]
+        gap = float(beat.get("time_sec", 0)) - float(previous.get("time_sec", 0))
+        if gap <= 2.5:
+            events[-1].append(beat)
+        else:
+            events.append([beat])
+    result = []
+    for idx, group in enumerate(events, 1):
+        classes = sorted({b["pred"] for b in group})
+        start = float(group[0].get("time_sec", 0))
+        end = float(group[-1].get("time_sec", start))
+        result.append({
+            "id": idx,
+            "start_sec": round(start, 3),
+            "end_sec": round(end, 3),
+            "duration_sec": round(max(0.0, end - start), 3),
+            "beat_count": len(group),
+            "classes": classes,
+            "beat_indexes": [int(b.get("index", 0)) for b in group],
+            "label": "、".join(classes) + (" 异常事件" if len(group) > 1 else " 异常搏动"),
+            "severity": "high" if "V" in classes else ("medium" if len(group) >= 2 else "low"),
+        })
+    return result
+
+
+def build_trend(beats: list[dict], duration_sec: float, bins: int = 12) -> list[dict]:
+    """生成长窗口趋势摘要，前端可直接绘制心率和异常比例。"""
+    if not beats or duration_sec <= 0:
+        return []
+    width = float(duration_sec) / bins
+    trend = []
+    for idx in range(bins):
+        start = idx * width
+        end = duration_sec if idx == bins - 1 else (idx + 1) * width
+        group = [b for b in beats if start <= float(b.get("time_sec", 0)) < end]
+        if group:
+            abnormal = sum(1 for b in group if b.get("pred") != "N")
+            rr = [float(b.get("rr_prev_sec", 0)) for b in group if float(b.get("rr_prev_sec", 0)) > 0]
+            heart_rate = round(60.0 / (sum(rr) / len(rr)), 2) if rr else 0
+        else:
+            abnormal = 0
+            heart_rate = 0
+        trend.append({"start_sec": round(start, 2), "end_sec": round(end, 2), "beats": len(group), "abnormal_ratio": round(abnormal / max(len(group), 1), 4), "heart_rate": heart_rate})
+    return trend
+
+
+def _enrich_result(beats: list[dict], summary: dict) -> None:
+    """统一补充可信度、拒识和连续事件信息。"""
+    for beat in beats:
+        probs = np.asarray(list(beat.get("probs", {}).values()), dtype=float)
+        pred_prob = float(beat.get("confidence", 0.0))
+        state, margin, review = _confidence_state(probs, 0)
+        beat["confidence_margin"] = round(margin, 4)
+        beat["confidence_state"] = state
+        beat["review_required"] = bool(review)
+        beat["review_label"] = "建议人工复核" if review else ("谨慎参考" if state == "caution" else "相对稳定")
+    events = build_rhythm_events(beats)
+    summary["low_confidence_count"] = sum(1 for b in beats if b["review_required"])
+    summary["uncertain_ratio"] = round(summary["low_confidence_count"] / max(len(beats), 1), 4)
+    summary["review_required"] = summary["low_confidence_count"] > 0 or bool(events)
+    summary["rhythm_event_count"] = len(events)
+    summary["rhythm_events"] = events
+    summary["trend"] = build_trend(beats, float(summary.get("duration_sec", 0)) or (max((b.get("time_sec", 0) for b in beats), default=0) + 1))
+
+
 class ECGAnalyzer:
     """封装模型加载、信号缓存与窗口分析。进程内单例使用。"""
 
@@ -71,21 +157,38 @@ class ECGAnalyzer:
         self._meta = None
         self._signal_cache: OrderedDict[str, np.ndarray] = OrderedDict()
         self._annot_cache: dict[str, list] = {}
+        self._model_version = None
+
+    def _active_model_info(self) -> tuple[str, Path]:
+        """读取已批准的模型注册项，支持激活/回滚后热加载。"""
+        version, path = C.MODEL_VERSION, C.MODEL_PATH
+        try:
+            registry = json.loads(C.MODEL_REGISTRY_PATH.read_text(encoding="utf-8"))
+            active = str(registry.get("active") or "").strip()
+            item = next((m for m in registry.get("models", []) if m.get("version") == active), None)
+            if item and item.get("compatible_runtime"):
+                candidate = (C.ROOT / str(item.get("path", ""))).resolve()
+                if candidate.exists() and C.ROOT.resolve() in candidate.parents:
+                    version, path = active, candidate
+        except (OSError, ValueError, json.JSONDecodeError):
+            pass
+        return version, path
 
     # ------------------------------------------------------------ 资源加载
     @property
     def model(self):
-        if self._model is None:
-            if not C.MODEL_PATH.exists():
+        version, model_path = self._active_model_info()
+        if self._model is None or self._model_version != version:
+            if not model_path.exists():
                 raise AnalysisError(
                     "模型文件不存在，请先运行训练脚本：python -m src.train"
                 )
             net = build_model()
-            ckpt = torch.load(C.MODEL_PATH, map_location="cpu")
-            net.load_state_dict(ckpt["state_dict"])
+            load_model_weights(net, model_path)
             net.eval()
             self._model = net
             self._cam = GradCAM1D(net)
+            self._model_version = version
         return self._model
 
     @property
@@ -136,12 +239,26 @@ class ECGAnalyzer:
         if not path.exists():
             raise AnalysisError(f"记录 {record_id} 的信号数据不存在")
         signal = np.load(path)
+        if signal.ndim == 2:
+            signal = signal[:, 0]
 
         self._signal_cache[record_id] = signal
         self._signal_cache.move_to_end(record_id)
         while len(self._signal_cache) > SIGNAL_CACHE_MAX:
             self._signal_cache.popitem(last=False)      # 逐出最久未用
         return signal
+
+    def get_signal_channels(self, record_id: str) -> np.ndarray:
+        """读取训练用多导联信号；旧版单导联文件会复制为双通道。"""
+        path = C.SIGNAL_DIR / f"{record_id}.npy"
+        if not path.exists():
+            raise AnalysisError(f"记录 {record_id} 的信号数据不存在")
+        signal = np.asarray(np.load(path), dtype=np.float32)
+        if signal.ndim == 1:
+            signal = np.repeat(signal[:, None], C.INPUT_CHANNELS, axis=1)
+        if signal.shape[1] < C.INPUT_CHANNELS:
+            signal = np.pad(signal, ((0, 0), (0, C.INPUT_CHANNELS - signal.shape[1])), mode="edge")
+        return signal[:, :C.INPUT_CHANNELS]
 
     def get_annots(self, record_id: str) -> list[dict]:
         if record_id not in self._annot_cache:
@@ -159,6 +276,7 @@ class ECGAnalyzer:
                        with_cam: bool = True) -> dict:
         record_id = str(record_id).strip()
         s0, s1, segment = self._resolve_window(record_id, start_sec, duration_sec)
+        multi_signal = self.get_signal_channels(record_id)[s0:s1]
 
         # 该记录属于训练集还是测试集。训练集记录模型见过，其"与专家标注一致率"
         # 不能当作泛化能力，必须如实告诉用户，避免把演示效果误读为模型真实水平。
@@ -174,7 +292,7 @@ class ECGAnalyzer:
             )
 
         beats = np.stack([
-            self._normalize(segment[a["sample"] - s0 - C.PRE_SAMPLES: a["sample"] - s0 + C.POST_SAMPLES])
+            np.stack([self._normalize(multi_signal[a["sample"] - s0 - C.PRE_SAMPLES: a["sample"] - s0 + C.POST_SAMPLES, lead]) for lead in range(C.INPUT_CHANNELS)])
             for a in in_win
         ]).astype(np.float32)
 
@@ -183,7 +301,7 @@ class ECGAnalyzer:
 
         with self._lock:
             self.model  # 确保模型已加载
-            x = torch.from_numpy(beats[:, None, :])
+            x = torch.from_numpy(beats)
             rb = torch.from_numpy(rr)
             with torch.no_grad():
                 logits = self._model(x, rb)
@@ -259,6 +377,8 @@ class ECGAnalyzer:
             "high_confidence_errors": high_conf_errors,
             "risk_level": self._risk_level(counts, n),
         }
+        summary["duration_sec"] = round((s1 - s0) / C.FS, 2)
+        _enrich_result(beat_results, summary)
 
         payload = {
             "record_id": record_id,
@@ -276,6 +396,7 @@ class ECGAnalyzer:
                 for c in C.AAMI_CLASSES
             ],
             "disclaimer": C.DISCLAIMER,
+            "model_version": self._model_version or C.MODEL_VERSION,
         }
         return payload
 
@@ -301,12 +422,21 @@ class ECGAnalyzer:
         }
 
     def analyze_uploaded_signal(self, signal: np.ndarray, with_cam: bool = True) -> dict:
-        """分析用户上传的单导联信号；无专家标注，因此不计算 agreement。"""
-        signal = np.asarray(signal, dtype=np.float32).ravel()
+        """分析单/双导联信号；各导联独立归一化后共同送入模型。"""
+        channels = np.asarray(signal, dtype=np.float32)
+        if channels.ndim == 1:
+            channels = channels[:, None]
+        if channels.ndim != 2 or channels.shape[1] < 1:
+            raise AnalysisError('上传信号必须是一维或二维数值序列')
+        channels = channels[:, :C.INPUT_CHANNELS]
+        if channels.shape[1] < C.INPUT_CHANNELS:
+            channels = np.pad(channels, ((0, 0), (0, C.INPUT_CHANNELS - channels.shape[1])), mode='edge')
+        signal = channels[:, 0]
         if len(signal) < C.FS * 3:
             raise AnalysisError('上传信号至少需要 3 秒')
         max_len = min(len(signal), C.FS * 30)
-        signal = signal[:max_len]
+        channels = channels[:max_len]
+        signal = channels[:, 0]
         centered = signal - np.median(signal)
         distance = max(1, int(C.FS * 0.25))
         prominence = max(float(np.std(centered) * 0.25), 1e-5)
@@ -315,11 +445,11 @@ class ECGAnalyzer:
         if len(peaks) < 2:
             raise AnalysisError('未检测到足够的有效 R 峰，请检查采样率或信号质量')
         prev, nxt, median = rr_pair_seconds(peaks)
-        beats = np.stack([self._normalize(signal[p-C.PRE_SAMPLES:p+C.POST_SAMPLES]) for p in peaks]).astype(np.float32)
+        beats = np.stack([[self._normalize(channels[p-C.PRE_SAMPLES:p+C.POST_SAMPLES, lead]) for lead in range(C.INPUT_CHANNELS)] for p in peaks]).astype(np.float32)
         rr = np.asarray([C.rr_feature_vector(float(prev[i]), float(nxt[i]), float(median)) for i in range(len(peaks))], dtype=np.float32)
         with self._lock:
             self.model
-            x, rb = torch.from_numpy(beats[:, None, :]), torch.from_numpy(rr)
+            x, rb = torch.from_numpy(beats), torch.from_numpy(rr)
             with torch.no_grad(): probs = torch.softmax(self._model(x, rb), dim=1).numpy()
             preds = probs.argmax(axis=1)
         result_beats=[]
@@ -329,7 +459,9 @@ class ECGAnalyzer:
         counts={c:0 for c in C.AAMI_CLASSES}
         for b in result_beats: counts[b['pred']]+=1
         n=len(result_beats); abnormal=n-counts['N']
-        return {'record_id':'uploaded','start_sec':0,'duration_sec':round(len(signal)/C.FS,2),'fs':C.FS,'signal':_round(signal,4),'n_samples':len(signal),'beats':result_beats,'summary':{'n_beats':n,'counts':counts,'counts_zh':{C.CLASS_NAMES_ZH[c]:counts[c] for c in C.AAMI_CLASSES},'abnormal_count':abnormal,'abnormal_ratio':round(abnormal/n,4),'agreement':None,'mean_confidence':round(float(np.mean([b['confidence'] for b in result_beats])),4),'risk_level':self._risk_level(counts,n)},'split':'外部上传数据','in_training_set':False,'classes':[{'code':c,'name':C.CLASS_NAMES_ZH[c],'desc':C.CLASS_DESC[c]} for c in C.AAMI_CLASSES],'disclaimer':C.DISCLAIMER}
+        summary = {'n_beats':n,'counts':counts,'counts_zh':{C.CLASS_NAMES_ZH[c]:counts[c] for c in C.AAMI_CLASSES},'abnormal_count':abnormal,'abnormal_ratio':round(abnormal/n,4),'agreement':None,'mean_confidence':round(float(np.mean([b['confidence'] for b in result_beats])),4),'risk_level':self._risk_level(counts,n),'duration_sec':round(len(signal)/C.FS,2)}
+        _enrich_result(result_beats, summary)
+        return {'record_id':'uploaded','start_sec':0,'duration_sec':round(len(signal)/C.FS,2),'fs':C.FS,'signal':_round(signal,4),'lead_signals':[_round(channels[:, i], 4) for i in range(C.INPUT_CHANNELS)],'lead_names':[f'Lead {i + 1}' for i in range(C.INPUT_CHANNELS)],'n_samples':len(signal),'beats':result_beats,'summary':summary,'split':'外部上传数据','in_training_set':False,'classes':[{'code':c,'name':C.CLASS_NAMES_ZH[c],'desc':C.CLASS_DESC[c]} for c in C.AAMI_CLASSES],'disclaimer':C.DISCLAIMER,'model_version':self._model_version or C.MODEL_VERSION}
 
     # ------------------------------------------------------------ 内部工具
     def _resolve_window(self, record_id: str, start_sec, duration_sec):

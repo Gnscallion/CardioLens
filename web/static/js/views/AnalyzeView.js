@@ -17,6 +17,9 @@ export default {
     const withCam = ref(true);
     const uploadQuality = ref(null);
     const uploadError = ref('');
+    const holterStatus = ref('');
+    const uploadBusy = ref(false);
+    const holterBusy = ref(false);
 
     const previewLoading = ref(false);
     const analysisError = ref('');
@@ -98,6 +101,8 @@ export default {
     async function uploadEcg(event) {
       const file = event.target.files?.[0];
       if (!file) return;
+      if (uploadBusy.value) return;
+      uploadBusy.value = true;
       uploadError.value = ''; uploadQuality.value = null;
       const body = new FormData(); body.append('file', file);
       try {
@@ -110,6 +115,27 @@ export default {
         store.savedId = null;
         store.selectedBeat = data.beats?.length ? 0 : -1;
       } catch (err) { uploadError.value = err.message; }
+      finally { uploadBusy.value = false; event.target.value = ''; }
+    }
+
+    async function downloadHolterPdf(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (holterBusy.value) return;
+      holterBusy.value = true;
+      uploadError.value = ''; holterStatus.value = 'Holter PDF 生成中…';
+      const body = new FormData(); body.append('file', file);
+      try {
+        const res = await fetch('/api/upload-ecg/holter/pdf', { method: 'POST', body });
+        if (!res.ok) { const data = await res.json(); throw new Error(data.error || 'Holter PDF 生成失败'); }
+        const reportId = res.headers.get('X-CardioLens-Report-Id') || '—';
+        const inputHash = res.headers.get('X-CardioLens-Input-SHA256') || '—';
+        const blob = await res.blob(); const url = URL.createObjectURL(blob);
+        const link = document.createElement('a'); link.href = url; link.download = `cardiolens-${reportId.toLowerCase()}.pdf`; link.click();
+        URL.revokeObjectURL(url);
+        holterStatus.value = `PDF 已生成：${reportId}；输入哈希 ${inputHash.slice(0, 16)}…`;
+      } catch (err) { holterStatus.value = ''; uploadError.value = err.message; }
+      finally { holterBusy.value = false; event.target.value = ''; }
     }
 
     async function doAnalyze() {
@@ -174,8 +200,8 @@ export default {
     return {
       store, recordId, startSec, durationSec, withCam, records, publicSamples, currentRecord,
       maxStart, totalSec, previewLoading, analysisError, saving, saved,
-      ready, previewStart, previewBeats, uploadQuality, uploadError,
-      selectRecord, choosePublicSample, doPreview, doAnalyze, doSave, uploadEcg,
+      ready, previewStart, previewBeats, uploadQuality, uploadError, holterStatus, uploadBusy, holterBusy,
+      selectRecord, choosePublicSample, doPreview, doAnalyze, doSave, uploadEcg, downloadHolterPdf,
     };
   },
 
@@ -183,11 +209,13 @@ export default {
     <div>
       <div class="card">
         <div class="card-head"><div><h2>导入 ECG 文件</h2><p class="card-sub mb0">支持 CSV / TXT 数值序列，当前用于信号质量预检，不会自动替代公开数据集模型评估。</p></div></div>
-        <input type="file" accept=".csv,.txt,text/csv,text/plain" @change="uploadEcg">
+        <input type="file" accept=".csv,.txt,text/csv,text/plain" :disabled="uploadBusy || holterBusy" @change="uploadEcg">
+        <label class="btn btn-ghost btn-sm mt16" :class="{disabled: holterBusy || uploadBusy}" style="display:inline-block">{{ holterBusy ? 'Holter PDF 生成中…' : '生成 Holter PDF' }}<input hidden type="file" accept=".csv,.txt,text/csv,text/plain" :disabled="holterBusy || uploadBusy" @change="downloadHolterPdf"></label>
+        <p class="muted small mt16 mb0" v-if="holterStatus">{{ holterStatus }}</p>
         <div class="alert alert-err mt16" v-if="uploadError"><span class="ic">⚠️</span>{{ uploadError }}</div>
         <div class="alert mt16" :class="uploadQuality && uploadQuality.quality === 'good' ? 'alert-ok' : 'alert-warn'" v-if="uploadQuality">
           <span class="ic">{{ uploadQuality.quality === 'good' ? '✓' : '⚠️' }}</span>
-          <span><strong>{{ uploadQuality.quality_label }}</strong> · {{ uploadQuality.duration_sec }} 秒 · {{ uploadQuality.n_samples }} 点<br><span v-if="uploadQuality.flags.length">问题：{{ uploadQuality.flags.join('、') }}</span><span v-else>未发现明显振幅或噪声异常，可进入后续预处理。</span></span>
+          <span><strong>{{ uploadQuality.quality_label }}</strong> · {{ uploadQuality.duration_sec }} 秒 · {{ uploadQuality.n_samples }} 点 · {{ uploadQuality.lead_count || 1 }} 导联<br><span v-if="uploadQuality.lead_count > 1" class="small">已识别多导联文件，当前模型使用第 1 导联进行分析。</span><br><span v-if="uploadQuality.flags.length">问题：{{ uploadQuality.flags.join('、') }}</span><span v-else>未发现明显振幅或噪声异常，可进入后续预处理。</span></span>
         </div>
         <div class="public-dataset" v-if="publicSamples.length" data-test="public-samples">
           <div class="public-dataset-head">

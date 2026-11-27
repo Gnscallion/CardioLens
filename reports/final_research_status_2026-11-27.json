@@ -1,0 +1,35 @@
+{
+  "created_at": "2026-11-27",
+  "active_model": "cardiolens-cnn-2026.1-compatible",
+  "ptbxl": {
+    "records": 21799,
+    "mapped_records": 11439,
+    "multi_label_records": 595,
+    "unmapped_records": 9765,
+    "research_only": true,
+    "aami_beat_validation_allowed": false
+  },
+  "chapman": {
+    "records": 999,
+    "waveforms": 999,
+    "channels": 12,
+    "sampling_rate_hz": 500,
+    "sex": {"Male": 593, "Female": 406},
+    "age_min": 4,
+    "age_max": 89,
+    "drift": {"n_current": 20, "total_psi": 5.1038, "level": "high", "formal_performance_conclusion": false}
+  },
+  "incart": {
+    "patients_available": 2,
+    "formal_fairness_conclusion": false,
+    "reason": "患者数量和类别支持不足"
+  },
+  "candidate_model": {
+    "version": "cardiolens-cnn-noaug-2026.5-candidate",
+    "ds2_accuracy": 0.7776,
+    "ds2_macro_f1_5class": 0.4290,
+    "active_allowed": false,
+    "reasons": ["DS2 Accuracy 未达到 0.80", "尚无绑定真实外部验证结果"]
+  },
+  "tests": {"web_regression": "184/184 passed"}
+}

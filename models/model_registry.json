@@ -1,0 +1,54 @@
+{
+  "active": "cardiolens-cnn-2026.1-compatible",
+  "models": [
+    {
+      "version": "cardiolens-cnn-2026.1-compatible",
+      "path": "models/ecg_cnn.pt",
+      "dataset": "MIT-BIH Arrhythmia Database",
+      "input": "单导联 ECG + 4 RR features（兼容输入融合层）",
+      "classes": ["N", "S", "V", "F", "Q"],
+      "status": "active",
+      "compatible_runtime": true,
+      "ds2_metrics": "models/metrics.json",
+      "validation_policy": {
+        "min_ds2_accuracy": 0.80,
+        "min_ds2_macro_f1_5class": 0.40,
+        "min_external_accuracy": 0.70,
+        "min_external_macro_f1": 0.30,
+        "min_external_patients": 10,
+        "min_external_class_support": 10
+      },
+      "note": "当前可运行权重；多导联候选模型验证通过后再切换。"
+    },
+    {
+      "version": "cardiolens-dualbranch-attention-focal-2026.4-candidate",
+      "path": "models/experiments/ecg_cnn_dualbranch_attention_focal_2026.4_candidate_ds2_failed.pt",
+      "dataset": "MIT-BIH Arrhythmia Database",
+      "input": "two-lead ECG + 4 RR features",
+      "classes": ["N", "S", "V", "F", "Q"],
+      "status": "candidate",
+      "compatible_runtime": false,
+      "ds2_metrics": "models/experiments/metrics_dualbranch_attention_focal_2026.4_candidate_ds2_failed.json",
+      "note": "Focal Loss 权重过强，DS2 Accuracy=0.3355、五类 Macro-F1=0.1914；不得激活。"
+    },
+    {
+      "version": "cardiolens-cnn-noaug-2026.5-candidate",
+      "path": "models/experiments/ecg_cnn_noaug_2026_candidate.pt",
+      "dataset": "MIT-BIH Arrhythmia Database",
+      "input": "单导联 ECG + 4 RR features",
+      "classes": ["N", "S", "V", "F", "Q"],
+      "status": "candidate",
+      "compatible_runtime": true,
+      "ds2_metrics": "models/experiments/metrics_ecg_cnn_noaug_2026_candidate.json",
+      "validation_policy": {
+        "min_ds2_accuracy": 0.80,
+        "min_ds2_macro_f1_5class": 0.40,
+        "min_external_accuracy": 0.70,
+        "min_external_macro_f1": 0.30,
+        "min_external_patients": 10,
+        "min_external_class_support": 10
+      },
+      "note": "真实 MIT-BIH 无增强候选；DS2 Accuracy=0.7776，未达到 active 门禁；未完成真实外部验证，不得激活。"
+    }
+  ]
+}

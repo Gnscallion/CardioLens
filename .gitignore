@@ -32,3 +32,8 @@ Thumbs.db
 
 # 注意：models/*.log（train_run2/3/4.log、_train.log）是报告引用的训练证据，
 # 刻意不使用全局的 *.log 规则忽略，保持纳入版本控制。
+data/external/
+models/*backup*
+models/experiments/*failed*
+store/
+.venv/

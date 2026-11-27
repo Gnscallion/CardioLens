@@ -4,6 +4,7 @@
       "id": "100",
       "n_beats": 2271,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2237,
         "S": 33,
@@ -17,6 +18,7 @@
       "id": "101",
       "n_beats": 1864,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1859,
         "S": 3,
@@ -30,6 +32,7 @@
       "id": "102",
       "n_beats": 2186,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 99,
         "S": 0,
@@ -43,6 +46,7 @@
       "id": "103",
       "n_beats": 2083,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2081,
         "S": 2,
@@ -56,6 +60,7 @@
       "id": "104",
       "n_beats": 2227,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 163,
         "S": 0,
@@ -69,6 +74,7 @@
       "id": "105",
       "n_beats": 2572,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2526,
         "S": 0,
@@ -82,6 +88,7 @@
       "id": "106",
       "n_beats": 2027,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1507,
         "S": 0,
@@ -95,6 +102,7 @@
       "id": "107",
       "n_beats": 2137,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 0,
         "S": 0,
@@ -108,6 +116,7 @@
       "id": "108",
       "n_beats": 1762,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1739,
         "S": 4,
@@ -121,6 +130,7 @@
       "id": "109",
       "n_beats": 2531,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2491,
         "S": 0,
@@ -134,6 +144,7 @@
       "id": "111",
       "n_beats": 2124,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2123,
         "S": 0,
@@ -147,6 +158,7 @@
       "id": "112",
       "n_beats": 2538,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2536,
         "S": 2,
@@ -160,6 +172,7 @@
       "id": "113",
       "n_beats": 1794,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1788,
         "S": 6,
@@ -173,6 +186,7 @@
       "id": "114",
       "n_beats": 1879,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1820,
         "S": 12,
@@ -186,6 +200,7 @@
       "id": "115",
       "n_beats": 1952,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1952,
         "S": 0,
@@ -199,6 +214,7 @@
       "id": "116",
       "n_beats": 2411,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2301,
         "S": 1,
@@ -212,6 +228,7 @@
       "id": "117",
       "n_beats": 1534,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1533,
         "S": 1,
@@ -225,6 +242,7 @@
       "id": "118",
       "n_beats": 2277,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2165,
         "S": 96,
@@ -238,6 +256,7 @@
       "id": "119",
       "n_beats": 1987,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1543,
         "S": 0,
@@ -251,6 +270,7 @@
       "id": "121",
       "n_beats": 1862,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1860,
         "S": 1,
@@ -264,6 +284,7 @@
       "id": "122",
       "n_beats": 2475,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2475,
         "S": 0,
@@ -277,6 +298,7 @@
       "id": "123",
       "n_beats": 1517,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1514,
         "S": 0,
@@ -290,6 +312,7 @@
       "id": "124",
       "n_beats": 1618,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1535,
         "S": 31,
@@ -303,6 +326,7 @@
       "id": "200",
       "n_beats": 2600,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1742,
         "S": 30,
@@ -316,6 +340,7 @@
       "id": "201",
       "n_beats": 1963,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1635,
         "S": 128,
@@ -329,6 +354,7 @@
       "id": "202",
       "n_beats": 2135,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2060,
         "S": 55,
@@ -342,6 +368,7 @@
       "id": "203",
       "n_beats": 2980,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2529,
         "S": 2,
@@ -355,6 +382,7 @@
       "id": "205",
       "n_beats": 2655,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2570,
         "S": 3,
@@ -368,6 +396,7 @@
       "id": "207",
       "n_beats": 1859,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1542,
         "S": 107,
@@ -381,6 +410,7 @@
       "id": "208",
       "n_beats": 2953,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1585,
         "S": 2,
@@ -394,6 +424,7 @@
       "id": "209",
       "n_beats": 3004,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2620,
         "S": 383,
@@ -407,6 +438,7 @@
       "id": "210",
       "n_beats": 2648,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2421,
         "S": 22,
@@ -420,6 +452,7 @@
       "id": "212",
       "n_beats": 2747,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2747,
         "S": 0,
@@ -433,6 +466,7 @@
       "id": "213",
       "n_beats": 3250,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2640,
         "S": 28,
@@ -446,6 +480,7 @@
       "id": "214",
       "n_beats": 2260,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2001,
         "S": 0,
@@ -459,6 +494,7 @@
       "id": "215",
       "n_beats": 3362,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 3194,
         "S": 3,
@@ -472,6 +508,7 @@
       "id": "217",
       "n_beats": 2208,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 244,
         "S": 0,
@@ -485,6 +522,7 @@
       "id": "219",
       "n_beats": 2154,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2082,
         "S": 7,
@@ -498,6 +536,7 @@
       "id": "220",
       "n_beats": 2046,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1952,
         "S": 94,
@@ -511,6 +550,7 @@
       "id": "221",
       "n_beats": 2427,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2031,
         "S": 0,
@@ -524,6 +564,7 @@
       "id": "222",
       "n_beats": 2481,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2272,
         "S": 209,
@@ -537,6 +578,7 @@
       "id": "223",
       "n_beats": 2604,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2044,
         "S": 73,
@@ -550,6 +592,7 @@
       "id": "228",
       "n_beats": 2053,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1688,
         "S": 3,
@@ -563,6 +606,7 @@
       "id": "230",
       "n_beats": 2255,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2254,
         "S": 0,
@@ -576,6 +620,7 @@
       "id": "231",
       "n_beats": 1570,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 1567,
         "S": 1,
@@ -589,6 +634,7 @@
       "id": "232",
       "n_beats": 1780,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 398,
         "S": 1382,
@@ -602,6 +648,7 @@
       "id": "233",
       "n_beats": 3077,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2229,
         "S": 7,
@@ -615,6 +662,7 @@
       "id": "234",
       "n_beats": 2753,
       "duration_sec": 1805.6,
+      "lead_count": 2,
       "class_counts": {
         "N": 2700,
         "S": 50,

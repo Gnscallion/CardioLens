@@ -36,6 +36,7 @@ export default {
             <th class="num">位置 (s)</th>
             <th>预测类别</th>
             <th class="num">置信度</th>
+            <th>可信度状态</th>
             <th>专家标注</th>
             <th class="center">是否一致</th>
           </tr>
@@ -51,6 +52,11 @@ export default {
               <span class="badge" :class="'badge-' + r.beat.pred">{{ r.beat.pred }} · {{ r.name }}</span>
             </td>
             <td class="num">{{ pct(r.beat.confidence) }}</td>
+            <td>
+              <span :class="r.beat.review_required ? 'badge badge-warn' : 'badge badge-ok'">
+                {{ r.beat.review_label || (r.beat.review_required ? '建议复核' : '相对稳定') }}
+              </span>
+            </td>
             <td>
               <span class="badge badge-mute">{{ r.beat.expert }} · {{ r.beat.expert_name }}</span>
             </td>

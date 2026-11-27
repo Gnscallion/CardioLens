@@ -36,6 +36,9 @@ numpy>=1.24
 # 服务运行时不导入这些包。
 
 scipy>=1.10            # Butterworth 带通滤波器设计（signal.butter / filtfilt），数据预处理用
+wfdb>=4.3              # PhysioNet WFDB 波形与逐搏注释读取
+reportlab>=4.0         # Holter PDF 科研报告生成
+pypdf>=5.0             # PDF 结构与文本自动校验
 pandas>=2.0            # 读取 MIT-BIH 的 parquet 数据文件（prepare_data）
 pyarrow>=14.0          # pandas 读取 parquet 的引擎（prepare_data）
 scikit-learn>=1.3      # 混淆矩阵、逐类 PPV / 召回率 / F1（train 评估用）

@@ -25,12 +25,14 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import os
 import sqlite3
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -184,12 +186,17 @@ def _independent_inference():
     输入张量的构造严格按 src/inference.py 的预处理方式重写：
     按 R 峰前后 90/162 采样点截取 → 去均值除标准差 → float32。
     """
-    from src.model import build_model
+    from src.model import build_model, load_model_weights
     from src.rr import rr_pair_seconds
 
     annots = json.loads(
         (C.DATA_PROCESSED / "annots" / f"{RECORD}.json").read_text(encoding="utf-8"))
-    signal = np.load(C.SIGNAL_DIR / f"{RECORD}.npy")
+    signal = np.asarray(np.load(C.SIGNAL_DIR / f"{RECORD}.npy"), dtype=np.float32)
+    if signal.ndim == 1:
+        signal = np.repeat(signal[:, None], C.INPUT_CHANNELS, axis=1)
+    elif signal.shape[1] < C.INPUT_CHANNELS:
+        signal = np.pad(signal, ((0, 0), (0, C.INPUT_CHANNELS - signal.shape[1])), mode="edge")
+    signal = signal[:, :C.INPUT_CHANNELS]
 
     s0, s1 = int(START_SEC * C.FS), int((START_SEC + DURATION_SEC) * C.FS)
     in_win = [a for a in annots
@@ -199,11 +206,14 @@ def _independent_inference():
 
     norm_beats = []
     for a in in_win:
-        seg = signal[a["sample"] - C.PRE_SAMPLES: a["sample"] + C.POST_SAMPLES]
-        std = float(seg.std())
-        norm_beats.append((seg - seg.mean()).astype(np.float32) if std < 1e-8
-                          else ((seg - seg.mean()) / std).astype(np.float32))
-    x = torch.from_numpy(np.stack(norm_beats)[:, None, :].astype(np.float32))
+        lead_segments = []
+        for lead in range(C.INPUT_CHANNELS):
+            seg = signal[a["sample"] - C.PRE_SAMPLES: a["sample"] + C.POST_SAMPLES, lead]
+            std = float(seg.std())
+            lead_segments.append((seg - seg.mean()).astype(np.float32) if std < 1e-8
+                                 else ((seg - seg.mean()) / std).astype(np.float32))
+        norm_beats.append(lead_segments)
+    x = torch.from_numpy(np.stack(norm_beats).astype(np.float32))
 
     pos = [int(a["sample"]) for a in annots]
     prev, nxt, median = rr_pair_seconds(pos)
@@ -213,7 +223,7 @@ def _independent_inference():
         np.asarray([rr_of[a["sample"]] for a in in_win], dtype=np.float32))
 
     net = build_model()
-    net.load_state_dict(torch.load(C.MODEL_PATH, map_location="cpu")["state_dict"])
+    load_model_weights(net, C.MODEL_PATH)
     net.eval()
     with torch.no_grad():
         probs = torch.softmax(net(x, rb), dim=1).numpy()
@@ -990,6 +1000,53 @@ def test_migration_regression() -> None:
         C.DB_PATH, C.STORE_DIR = saved_db, saved_store
 
 
+# ================================================================ 18 官方数据导入接口
+def test_official_dataset_import_contract() -> None:
+    print("\n[18] 官方数据集导入接口")
+    client = new_client()
+    with no_rate_limit():
+        for path in ('/api/health', '/api/status', '/api/monitoring', '/api/models/registry', '/api/models/compare'):
+            response = client.get(path)
+            check(f'{path} 独立访问返回 JSON', response.status_code == 200 and response.is_json, f'HTTP {response.status_code}')
+        r = client.get('/api/research/official-datasets')
+        catalog = r.get_json() or {}
+        datasets = catalog.get('datasets', [])
+        names = {item.get('name') for item in datasets}
+        check('官方数据集目录可读取', r.status_code == 200 and len(datasets) >= 5)
+        check('目录覆盖三层数据方案', {'PTB-XL', 'Icentia11k', 'MIMIC-IV-ECG', 'Chapman-Shaoxing'} <= names)
+        incart = next((item for item in datasets if item.get('name') == 'INCART 12-lead Arrhythmia Database'), {})
+        check('INCART 明确支持逐搏导入', incart.get('supported_import') is True and incart.get('analysis_level') == 'beat')
+        r = client.get('/api/research/wfdb/imports')
+        check('导入历史接口返回列表', r.status_code == 200 and isinstance((r.get_json() or {}).get('items'), list))
+        r = client.get('/api/research/validation/history/cardiolens-cnn-2026.1-compatible')
+        check('验证历史接口可读取', r.status_code == 200 and isinstance((r.get_json() or {}).get('items'), list))
+
+        empty_zip = io.BytesIO()
+        with zipfile.ZipFile(empty_zip, 'w'):
+            pass
+        r = client.post('/api/research/wfdb/import', data={
+            'file': (io.BytesIO(empty_zip.getvalue()), 'empty.zip'),
+            'dataset': 'Icentia11k',
+            'dataset_version': '1.0',
+        }, content_type='multipart/form-data')
+        message = (r.get_json() or {}).get('error', '')
+        check('不支持的数据集不会被误当作 INCART 解析', r.status_code == 400 and '专用导入器' in message)
+
+
+def test_holter_pdf_contract() -> None:
+    print("\n[19] Holter PDF 报告")
+    try:
+        from src.holter_report import build_holter_pdf
+        pdf = build_holter_pdf({'report_id': 'HLT-TEST123', 'filename': 'sample.csv', 'model_version': 'test', 'duration_sec': 30, 'n_chunks': 1, 'total_beats': 2, 'abnormal_count': 1, 'abnormal_ratio': 0.5, 'heart_rate': {'mean': 70, 'min': 65, 'max': 75}, 'quality': {'quality_label': '良好'}, 'timeline': [{'start_sec': 0, 'end_sec': 30, 'n_beats': 2, 'abnormal_count': 1, 'abnormal_ratio': 0.5, 'mean_confidence': 0.8}], 'events': []})
+        check('PDF 以标准 PDF 文件头开头', pdf.startswith(b'%PDF-'))
+        check('PDF 报告内容非空且超过最小长度', len(pdf) > 1000)
+        long_timeline = [{'start_sec': i * 30, 'end_sec': (i + 1) * 30, 'n_beats': 20, 'abnormal_count': i % 4, 'abnormal_ratio': (i % 4) / 20, 'mean_confidence': 0.8} for i in range(600)]
+        long_pdf = build_holter_pdf({'report_id': 'HLT-LONGTEST', 'filename': 'long.csv', 'model_version': 'test', 'duration_sec': 18000, 'n_chunks': 600, 'total_beats': 12000, 'abnormal_count': 900, 'abnormal_ratio': 0.075, 'heart_rate': {'mean': 70, 'min': 45, 'max': 140}, 'quality': {'quality_label': '良好'}, 'timeline': long_timeline, 'events': []})
+        check('长时间轴 PDF 可生成且明显超过单页最小体积', long_pdf.startswith(b'%PDF-') and len(long_pdf) > len(pdf))
+    except Exception as exc:
+        check('Holter PDF 可生成', False, str(exc))
+
+
 # ================================================================ 主流程
 def main() -> int:
     print("=" * 70)
@@ -1003,7 +1060,7 @@ def main() -> int:
         test_negative_validation, test_window_alignment, test_http_semantics,
         test_body_limits, test_rate_limit, test_concurrency_gate,
         test_media_whitelist, test_static_audit, test_user_facing_copy,
-        test_migration_regression,
+        test_migration_regression, test_official_dataset_import_contract, test_holter_pdf_contract,
     ):
         try:
             fn()

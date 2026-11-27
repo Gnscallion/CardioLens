@@ -1,5 +1,5 @@
 /* 根组件：HR Dashboard 风格的侧边导航、顶栏与内容区。 */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { NAV_ITEMS } from './router.js';
@@ -86,11 +86,7 @@ export default {
     function clearSearch() { searchText.value = ''; searchHighlighted.value = -1; }
     function searchIcon(key) {
       const icons = {
-        home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/></svg>',
-        analyze: '<svg viewBox="0 0 24 24" aria-hidden="true" class="nav-icon-fill"><path d="M12 20.2S4.5 15.7 4.5 9.8A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 2.7c0 5.9-7.5 10.4-7.5 10.4Z"/></svg>',
-        history: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>',
-        research: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3M8 14h8"/></svg>',
-        about: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 10v6M12 7.5h.01"/></svg>',
+        home: '⌂', analyze: '♥', history: '◷', research: '⚗', about: 'ⓘ',
       };
       return icons[key] || icons.home;
     }
@@ -110,11 +106,22 @@ export default {
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
       user.value = null;
+      window.dispatchEvent(new CustomEvent('cardiolens:auth-changed', { detail: { user: null } }));
       profileOpen.value = false;
       store.notify('已退出登录', 'ok');
       router.push('/');
     }
-    onMounted(() => { loadUser(); loadNotifications(); });
+    function handleAuthChanged(event) {
+      user.value = event?.detail?.user || null;
+      if (user.value) loadNotifications();
+      profileOpen.value = false;
+    }
+    onMounted(() => {
+      loadUser();
+      loadNotifications();
+      window.addEventListener('cardiolens:auth-changed', handleAuthChanged);
+    });
+    onUnmounted(() => window.removeEventListener('cardiolens:auth-changed', handleAuthChanged));
 
     return {
       store, NAV_ITEMS, activeNav, searchText, searchFocused, searchLoading,
@@ -166,7 +173,7 @@ export default {
                 <div class="search-panel" v-if="searchFocused">
                   <div class="search-panel-title">{{ searchQuery ? '搜索结果' : '快捷入口' }}</div>
                   <button v-for="item in searchActionResults" :key="item.key" type="button" class="search-result" @mousedown.prevent="selectSearchResult({ type: 'action', item })">
-                    <span class="search-result-icon" v-html="searchIcon(item.key)"></span><span><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></span>
+                    <span class="search-result-icon" aria-hidden="true">{{ searchIcon(item.key) }}</span><span><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></span>
                   </button>
                   <div class="search-panel-title" v-if="searchHistoryResults.length">分析记录</div>
                   <button v-for="item in searchHistoryResults" :key="'history-' + item.id" type="button" class="search-result" @mousedown.prevent="selectSearchResult({ type: 'history', item })">

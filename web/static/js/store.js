@@ -30,6 +30,7 @@ export const store = reactive({
   resultFromHistory: false,
   savedAt: '',
   savedId: null,
+  review: null,
 
   selectedBeat: -1,
 
@@ -124,8 +125,20 @@ export const store = reactive({
     this.resultFromHistory = true;
     this.savedAt = data.created_at || '';
     this.savedId = data.id;
+    this.review = data.review || null;
     this.selectedBeat = data.payload && data.payload.beats?.length ? 0 : -1;
     return data;
+  },
+
+  async saveReview(review) {
+    if (!this.savedId) throw new Error('请先保存分析报告，再提交人工复核');
+    const response = await fetch(`/api/history/${this.savedId}/review`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(review),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || '人工复核保存失败');
+    this.review = data.review;
+    return data.review;
   },
 
   async deleteHistory(id) {
@@ -148,6 +161,7 @@ export const store = reactive({
     this.resultFromHistory = false;
     this.savedAt = '';
     this.savedId = null;
+    this.review = null;
     this.selectedBeat = -1;
     this.preview = null;
   },

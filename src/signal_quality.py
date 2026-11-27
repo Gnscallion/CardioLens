@@ -21,6 +21,33 @@ def parse_signal(raw: bytes) -> np.ndarray:
         raise ValueError('信号包含无效数值')
     return arr
 
+
+def parse_channels(raw: bytes) -> np.ndarray:
+    """解析逗号/分号分隔的单导联或多导联数值文件。
+
+    多导联文件暂以第一导联进入现有单导联模型，同时返回全部通道元数据，
+    为后续多导联融合模型保留标准化入口。
+    """
+    text = raw.decode('utf-8-sig', errors='ignore')
+    rows = []
+    for line in io.StringIO(text):
+        tokens = [t.strip() for t in line.replace(';', ',').split(',') if t.strip()]
+        values = []
+        for token in tokens:
+            try: values.append(float(token))
+            except ValueError: values = []; break
+        if values: rows.append(values)
+    if not rows:
+        raise ValueError('文件中没有可识别的 ECG 数值')
+    width = max(len(row) for row in rows)
+    rows = [row for row in rows if len(row) == width]
+    arr = np.asarray(rows, dtype=np.float32)
+    if arr.shape[0] < 360 * 3:
+        raise ValueError('文件中至少需要 3 秒的数值型 ECG 信号（按 360 Hz 计算）')
+    if not np.isfinite(arr).all():
+        raise ValueError('信号包含无效数值')
+    return arr
+
 def assess(signal: np.ndarray, fs: int = 360) -> dict:
     diff = np.diff(signal)
     scale = float(np.std(signal))

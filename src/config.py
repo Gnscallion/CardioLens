@@ -51,7 +51,9 @@ MITDB_URL = (
 BEATS_NPZ = DATA_PROCESSED / "beats.npz"
 RECORD_META = DATA_PROCESSED / "record_meta.json"
 MODEL_PATH = MODEL_DIR / "ecg_cnn.pt"
+MODEL_REGISTRY_PATH = MODEL_DIR / "model_registry.json"
 METRICS_PATH = MODEL_DIR / "metrics.json"
+MODEL_VERSION = "cardiolens-cnn-2026.1-compatible"
 DB_PATH = STORE_DIR / "app.db"
 
 # 历史记录时间的基准时区。created_at 是人类可读的本地时间字符串，服务端时区
@@ -62,6 +64,7 @@ TZ_NAME = "Asia/Shanghai"
 # ---------------------------------------------------------------- 信号参数
 FS = 360                 # MIT-BIH 采样率 360 Hz
 CHANNEL = 0              # 统一读取第 0 个信号通道（各记录导联排列不完全一致，多为 MLII）
+INPUT_CHANNELS = 2      # 训练使用前两个 ECG 导联；旧单导联上传时自动复制到两个通道
 PRE_SAMPLES = 90         # R 峰前 0.25 s
 POST_SAMPLES = 162       # R 峰后 0.45 s
 BEAT_LEN = PRE_SAMPLES + POST_SAMPLES   # 252 采样点

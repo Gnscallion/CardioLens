@@ -16,13 +16,25 @@ export default {
     const router = useRouter();
     const route = useRoute();
     const busy = ref(false);
+    const searchText = ref('');
+    const riskFilter = ref('all');
+    const sortBy = ref('latest');
+    const selectedIds = ref([]);
 
     const allItems = computed(() => store.history || []);
     const items = computed(() => {
       const all = allItems.value;
-      const q = String(route.query.q || '').trim().toLowerCase();
-      if (!q) return all;
-      return all.filter((item) => `${item.title || ''} ${item.record_id || ''}`.toLowerCase().includes(q));
+      const q = String(searchText.value || route.query.q || '').trim().toLowerCase();
+      let filtered = all.filter((item) => {
+        const matchesText = !q || `${item.title || ''} ${item.record_id || ''}`.toLowerCase().includes(q);
+        const matchesRisk = riskFilter.value === 'all' || item.risk_code === riskFilter.value;
+        return matchesText && matchesRisk;
+      });
+      return [...filtered].sort((a, b) => {
+        if (sortBy.value === 'abnormal') return Number(b.abnormal_ratio || 0) - Number(a.abnormal_ratio || 0);
+        if (sortBy.value === 'confidence') return Number(a.mean_conf || 0) - Number(b.mean_conf || 0);
+        return Number(b.id || 0) - Number(a.id || 0);
+      });
     });
     const stats = computed(() => store.historyStats || {});
 
@@ -59,13 +71,30 @@ export default {
       }
     }
 
+    async function bulkDelete() {
+      if (!selectedIds.value.length) return;
+      if (!window.confirm(`确定删除选中的 ${selectedIds.value.length} 份报告？`)) return;
+      try {
+        const response = await fetch('/api/history/bulk-delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ids:selectedIds.value})});
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || '批量删除失败');
+        selectedIds.value = [];
+        await refresh();
+        store.notify(`已删除 ${data.deleted} 份报告`, 'ok');
+      } catch (err) { store.notify(err.message, 'err'); }
+    }
+
+    function toggleSelected(id) {
+      selectedIds.value = selectedIds.value.includes(id) ? selectedIds.value.filter(x => x !== id) : [...selectedIds.value, id];
+    }
+
     function open(id) {
       router.push(`/history/${id}`);
     }
 
     onMounted(refresh);
 
-    return { store, items, stats, busy, refresh, remove, clearAll, open, relTime, pct, num };
+    return { store, items, stats, busy, searchText, riskFilter, sortBy, selectedIds, refresh, remove, clearAll, bulkDelete, toggleSelected, open, relTime, pct, num };
   },
 
   template: `
@@ -90,7 +119,23 @@ export default {
                     :disabled="!items.length" @click="clearAll">
               清空全部
             </button>
+            <button class="btn btn-danger btn-sm" :disabled="!selectedIds.length" @click="bulkDelete">删除选中（{{ selectedIds.length }}）</button>
           </div>
+        </div>
+
+        <div class="grid grid-3 mt16">
+          <input v-model="searchText" type="search" placeholder="搜索标题或记录编号">
+          <select v-model="riskFilter" aria-label="按提示等级筛选">
+            <option value="all">全部提示等级</option>
+            <option value="high">高风险提示</option>
+            <option value="medium">中风险提示</option>
+            <option value="low">低风险提示</option>
+          </select>
+          <select v-model="sortBy" aria-label="历史记录排序">
+            <option value="latest">按最新分析排序</option>
+            <option value="abnormal">按异常占比排序</option>
+            <option value="confidence">按低置信度优先</option>
+          </select>
         </div>
 
         <div class="empty" v-if="!items.length && !busy">
@@ -103,6 +148,7 @@ export default {
           <table data-test="history-table">
             <thead>
               <tr>
+                <th></th>
                 <th class="num">编号</th>
                 <th>标题</th>
                 <th>记录</th>
@@ -117,6 +163,7 @@ export default {
             </thead>
             <tbody>
               <tr v-for="it in items" :key="it.id" class="clickable" @click="open(it.id)">
+                <td @click.stop><input type="checkbox" :checked="selectedIds.includes(it.id)" @change="toggleSelected(it.id)"></td>
                 <td class="num">{{ it.id }}</td>
                 <td>{{ it.title }}</td>
                 <td class="mono">{{ it.record_id }}</td>

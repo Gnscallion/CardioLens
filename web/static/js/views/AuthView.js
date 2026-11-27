@@ -24,6 +24,7 @@ export default {
     const resetUsername = ref('');
     const resetToken = ref('');
     const resetPassword = ref('');
+    const resetBusy = ref(false);
 
     async function loadCaptcha() {
       captchaLoading.value = true;
@@ -49,6 +50,7 @@ export default {
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || '操作失败');
+        window.dispatchEvent(new CustomEvent('cardiolens:auth-changed', { detail: { user: data.user || null } }));
         router.push('/research');
       } catch (err) {
         error.value = err.message;
@@ -58,14 +60,20 @@ export default {
 
     function switchMode() { mode.value = mode.value === 'login' ? 'register' : 'login'; }
     async function requestReset() {
+      if (resetBusy.value) return;
+      resetBusy.value = true;
       error.value = '';
       try { const r = await fetch('/api/auth/password-reset/request', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username_or_email: resetUsername.value}) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || '请求失败'); resetToken.value = d.dev_token || ''; error.value = d.message + (d.dev_token ? '（开发环境已显示令牌）' : ''); }
       catch (err) { error.value = err.message; }
+      finally { resetBusy.value = false; }
     }
     async function confirmReset() {
+      if (resetBusy.value) return;
+      resetBusy.value = true;
       error.value = '';
       try { const r = await fetch('/api/auth/password-reset/confirm', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({token: resetToken.value, new_password: resetPassword.value}) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || '重置失败'); error.value = d.message; resetMode.value = false; }
       catch (err) { error.value = err.message; }
+      finally { resetBusy.value = false; }
     }
     async function loadAccount() {
       try {
@@ -95,6 +103,7 @@ export default {
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
       account.value = null;
+      window.dispatchEvent(new CustomEvent('cardiolens:auth-changed', { detail: { user: null } }));
       accountMessage.value = '已退出登录';
       router.push('/');
     }
@@ -110,7 +119,7 @@ export default {
       loadAccount(); if (mode.value === 'register') loadCaptcha();
     });
 
-    return { mode, username, email, password, captcha, captchaQuestion, error, busy, resetMode, resetUsername, resetToken, resetPassword, requestReset, confirmReset,
+    return { mode, username, email, password, captcha, captchaQuestion, error, busy, resetMode, resetUsername, resetToken, resetPassword, resetBusy, requestReset, confirmReset,
       captchaLoading, submit, switchMode, loadCaptcha, account, currentPassword,
       newPassword, accountMessage, accountBusy, changePassword, logout };
   },
@@ -118,10 +127,10 @@ export default {
     <div class="card" style="max-width:480px;margin:40px auto" v-if="resetMode">
       <h1>找回密码</h1><p class="muted">输入注册时的账号或邮箱，开发环境会直接显示令牌；生产环境应由邮件服务发送链接。</p>
       <div class="field"><label for="reset-account">账号或邮箱</label><input id="reset-account" v-model="resetUsername" autocomplete="username"></div>
-      <button class="btn btn-primary btn-block" @click="requestReset">发送重置链接</button>
+      <button class="btn btn-primary btn-block" :disabled="resetBusy" @click="requestReset">{{ resetBusy ? '发送中…' : '发送重置链接' }}</button>
       <div class="field mt16"><label for="reset-token">重置令牌</label><input id="reset-token" v-model="resetToken"></div>
       <div class="field"><label for="reset-password">新密码</label><input id="reset-password" v-model="resetPassword" type="password" placeholder="至少 8 位"></div>
-      <button class="btn btn-primary btn-block" @click="confirmReset">确认重置</button>
+      <button class="btn btn-primary btn-block" :disabled="resetBusy" @click="confirmReset">{{ resetBusy ? '重置中…' : '确认重置' }}</button>
       <button class="btn btn-ghost btn-block mt16" @click="resetMode=false">返回登录</button>
       <div class="alert alert-err mt16" v-if="error">{{ error }}</div>
     </div>

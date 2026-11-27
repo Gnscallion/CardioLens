@@ -67,6 +67,9 @@
 | 🔔 系统通知 | 注册、密码修改等安全事件生成通知，支持未读数量、单条已读和全部已读 |
 | 🧪 科研实验 | 支持异步实验任务、进度查询、ECE/Brier Score 校准指标与实验结果保存 |
 | 📤 结果导出 | 分析结果支持 TXT、JSON 和逐搏 CSV 导出 |
+| 🧭 可信度评估 | 输出置信度差值、低置信度拒识、人工复核提示与不确定比例 |
+| 🕒 异常事件时间轴 | 将相邻异常搏动聚合为连续事件，支持按事件定位波形 |
+| 🧪 上传数据质量联动 | 上传分析结果保留信号质量信息，便于结合噪声水平理解预测 |
 | 🛡️ 生产安全 | 支持生产密钥、HTTPS 安全响应头、Secure Cookie 与 CSRF 校验 |
 | 📱 响应式 | 桌面与移动端视口均可正常使用 |
 | 🛡️ 异常兜底 | 任何异常都以友好中文提示呈现，详细堆栈只写服务端日志，**使用者永远看不到 traceback** |
@@ -171,6 +174,13 @@ python wsgi.py
 ```
 
 打开 `http://127.0.0.1:5000`。
+
+PowerShell 用户也可以使用项目虚拟环境直接启动：
+
+```powershell
+cd "C:\Users\Administrator\Desktop\codeTest\medicalAI"
+\.venv\Scripts\python.exe wsgi.py
+```
 
 首次启动会自动建库并把模型加载进内存（约 3 秒），日志中会打印监听地址与数据目录。
 
@@ -306,14 +316,17 @@ server {
 ### 3.5 验证
 
 ```bash
-python scripts/test_web.py        # 离线自测（Flask test_client），170 个断言
+python scripts/test_web.py        # 离线自测（Flask test_client），179 个断言
 python scripts/test_web_e2e.py    # 端到端（真实 HTTP + 真实 waitress 进程），83 个断言
 python scripts/test_web_ui.py     # 前端验收（真实浏览器 + 画布像素判据），23 个断言
 python scripts/screenshot.py      # 重新生成界面截图到 docs/screenshots_web/
 ```
 
-三套测试实测 **170 / 170**、**83 / 83** 与 **23 / 23 全部通过**。端到端脚本会自己拉起一个 waitress 进程，
+当前离线回归实测 **179 / 179 通过**；端到端和浏览器测试分别覆盖真实 HTTP 与页面交互。端到端脚本会自己拉起一个 waitress 进程，
 并把可写数据目录指向临时位置，**不会污染真实数据库**。
+
+课程论文需要引用的真实数据实验记录见
+[`docs/course_paper_experiment_evidence.md`](docs/course_paper_experiment_evidence.md)。
 
 ### 3.6 运维工具
 

@@ -27,7 +27,7 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 from torch.utils.data import DataLoader, TensorDataset, WeightedRandomSampler
 
 from . import config as C
-from .model import build_model
+from .model_dualbranch_attention import build_model
 from .prepare_data import DS1
 
 # 从 DS1 中按固定间隔抽出验证记录，保证验证集与训练集患者不重叠
@@ -57,15 +57,19 @@ def load_split():
     is_val = np.isin(rec, list(VAL_RECORDS))
 
     def pack(mask):
-        return X[mask][:, None, :], R[mask], y[mask]     # (N, 1, L), (N, 4), (N,)
+        x = X[mask]
+        if x.ndim == 2:  # 兼容旧版单导联缓存；重新准备数据后应为 (N, C, L)
+            x = np.repeat(x[:, None, :], C.INPUT_CHANNELS, axis=1)
+        return x, R[mask], y[mask]     # (N, C, L), (N, 4), (N,)
 
     return pack(is_ds1 & ~is_val), pack(is_ds1 & is_val), pack(~is_ds1)
 
 
 # 「Q 类」在按 AAMI 惯例剔除起搏记录（102/104/107/217）后仅剩十余个样本，
 # 无论怎么加权都无法学到，反而会因权重过大破坏训练稳定性，故对其设权重上限。
-WEIGHT_CAP = 6.0
-BALANCE_POWER = 0.25
+WEIGHT_CAP = 8.0
+BALANCE_POWER = 0.35
+FOCAL_GAMMA = 2.0
 
 
 def compute_class_weights(y: np.ndarray) -> torch.Tensor:
@@ -78,6 +82,8 @@ def compute_class_weights(y: np.ndarray) -> torch.Tensor:
     counts = np.bincount(y, minlength=len(C.AAMI_CLASSES)).astype(np.float64)
     counts = np.maximum(counts, 1.0)
     weights = (len(y) / (len(C.AAMI_CLASSES) * counts)) ** BALANCE_POWER
+    # 额外提高验证集和 DS2 中容易被 N 吞并的少数类，尤其是 F/Q。
+    weights *= np.array([1.0, 1.80, 1.10, 4.00, 3.00])
     weights = np.clip(weights, None, WEIGHT_CAP)
     weights = weights / weights.mean()
     return torch.tensor(weights, dtype=torch.float32)
@@ -93,9 +99,22 @@ def build_balanced_sampler(y: np.ndarray) -> WeightedRandomSampler:
     counts = np.maximum(counts, 1.0)
     class_prob = counts ** (-BALANCE_POWER)
     # 在降低整体平衡强度的同时，给 S/F/Q 保留适度额外训练机会。
-    class_prob *= np.array([1.0, 1.35, 1.0, 1.75, 1.10])
+    class_prob *= np.array([1.0, 2.00, 1.20, 4.00, 3.00])
     sample_weights = torch.as_tensor(class_prob[y], dtype=torch.double)
     return WeightedRandomSampler(sample_weights, num_samples=len(y), replacement=True)
+
+
+class FocalLoss(nn.Module):
+    """对难分和少数类别提高梯度，减少模型把 F/Q 全部判成 N。"""
+    def __init__(self, weight: torch.Tensor, gamma: float = FOCAL_GAMMA):
+        super().__init__()
+        self.register_buffer("weight", weight)
+        self.gamma = gamma
+
+    def forward(self, logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        ce = F.cross_entropy(logits, target, weight=self.weight, reduction="none")
+        pt = torch.softmax(logits, dim=1).gather(1, target.unsqueeze(1)).squeeze(1)
+        return (((1.0 - pt).clamp_min(1e-6) ** self.gamma) * ce).mean()
 
 
 def augment_batch(xb: torch.Tensor, shift_max: int = 12, noise_std: float = 0.08,
@@ -232,7 +251,7 @@ def main(epochs: int = 45, batch_size: int = 256, lr: float = 1e-3,
     print(f"[训练] 类别权重 " + " ".join(
         f"{C.AAMI_CLASSES[i]}={weights[i]:.2f}" for i in range(len(weights))
     ))
-    criterion = nn.CrossEntropyLoss(weight=weights)
+    criterion = FocalLoss(weights)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=5e-4)
     print(f"[训练] 数据增强：{'开启' if use_augment else '关闭'}；少数类平衡采样：开启")
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
@@ -279,12 +298,12 @@ def main(epochs: int = 45, batch_size: int = 256, lr: float = 1e-3,
         history["val_macro_f1"].append(val["macro_f1"])
 
         flag = ""
-        # 仍以四类 Macro-F1 为主，但把 S/F/Q 召回纳入选模，避免模型只优化 N/V。
+        # 少数类召回权重提高，避免模型只优化 N/V。
         focus_score = (
             val["macro_f1"]
-            + 0.15 * val["per_class"]["S"]["recall"]
-            + 0.10 * val["per_class"]["F"]["recall"]
-            + 0.05 * val["per_class"]["Q"]["recall"]
+            + 0.20 * val["per_class"]["S"]["recall"]
+            + 0.20 * val["per_class"]["F"]["recall"]
+            + 0.15 * val["per_class"]["Q"]["recall"]
         )
         if focus_score > best_f1:
             best_f1, best_epoch, wait = focus_score, epoch, 0
@@ -322,6 +341,7 @@ def main(epochs: int = 45, batch_size: int = 256, lr: float = 1e-3,
             "state_dict": model.state_dict(),
             "classes": C.AAMI_CLASSES,
             "beat_len": C.BEAT_LEN,
+            "input_channels": C.INPUT_CHANNELS,
             "fs": C.FS,
             "val_records": sorted(VAL_RECORDS),
             "count_params": model.count_params(),
@@ -336,13 +356,16 @@ def main(epochs: int = 45, batch_size: int = 256, lr: float = 1e-3,
         "best_epoch": best_epoch,
         "train_seconds": round(elapsed, 1),
         "n_params": model.count_params(),
+        "input_channels": C.INPUT_CHANNELS,
         "n_train": int(len(ytr)), "n_val": int(len(yva)), "n_test": int(len(yte)),
         "val_records": sorted(VAL_RECORDS),
         "class_weights": {c: float(weights[i]) for i, c in enumerate(C.AAMI_CLASSES)},
         "class_names": C.CLASS_NAMES_ZH,
         "main_metric": "macro_f1_with_minority_recall_focus",
-        "selection_metric": "macro_f1 + 0.15*S_recall + 0.10*F_recall + 0.05*Q_recall",
+        "selection_metric": "macro_f1 + 0.20*S_recall + 0.20*F_recall + 0.15*Q_recall",
         "balanced_sampler": True,
+        "loss": "focal",
+        "focal_gamma": FOCAL_GAMMA,
         "use_augment": bool(use_augment),
         "dropout": 0.4,
         "weight_decay": 5e-4,
